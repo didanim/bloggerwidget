@@ -6,7 +6,6 @@
   var SHUFFLE_PLAYLIST = false; // Set to true to shuffle tracks
   // ====================
 
-  // Play & Pause button background-images (you can swap these with your own GIF/PNG URLs)
   var PLAY_ICON = "url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%2016%22%3E%3Cpath%20fill=%22%23ffffff%22%20stroke=%22%23000000%22%20stroke-width=%221.5%22%20stroke-linejoin=%22round%22%20d=%22M4,2%20L13,8%20L4,14%20Z%22/%3E%3C/svg%3E')";
   var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%2016%22%3E%3Crect%20x=%223%22%20y=%222%22%20width=%224%22%20height=%2212%22%20fill=%22%23ffffff%22%20stroke=%22%23000000%22%20stroke-width=%221.5%22/%3E%3Crect%20x=%229%22%20y=%222%22%20width=%224%22%20height=%2212%22%20fill=%22%23ffffff%22%20stroke=%22%23000000%22%20stroke-width=%221.5%22/%3E%3C/svg%3E')";
 
@@ -20,6 +19,8 @@
   }
 
   var playlistId = extractPlaylistId(YOUTUBE_PLAYLIST);
+  var STORAGE_KEY = "ytp_saved_state_" + playlistId;
+
   var prevBtn = document.getElementById("ytp-prev");
   var playBtn = document.getElementById("ytp-play");
   var nextBtn = document.getElementById("ytp-next");
@@ -38,6 +39,50 @@
   var isSeeking = false;
   var timer = null;
 
+  // State persistence variables
+  var savedState = loadState();
+  var pendingSeekTime = (savedState && savedState.time > 0) ? savedState.time : null;
+  var hasInteracted = false;
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function saveState(forceVolumeOnly) {
+    if (!player || !isReady) return;
+    try {
+      var existing = loadState() || {};
+      var vol = parseInt(volRange.value, 10);
+
+      // Avoid overwriting saved track/time with 0:00 before user plays on the new page
+      if (forceVolumeOnly || (!hasInteracted && pendingSeekTime !== null)) {
+        existing.volume = isNaN(vol) ? DEFAULT_VOLUME : vol;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+        return;
+      }
+
+      var idx = player.getPlaylistIndex ? player.getPlaylistIndex() : 0;
+      var curr = player.getCurrentTime ? player.getCurrentTime() : 0;
+      var dur = player.getDuration ? player.getDuration() : 0;
+
+      var state = {
+        index: idx >= 0 ? idx : 0,
+        time: curr || 0,
+        duration: dur || existing.duration || 0,
+        volume: isNaN(vol) ? DEFAULT_VOLUME : vol,
+        title: titleEl.textContent || existing.title || ""
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      // Ignore storage errors (e.g., strict private mode)
+    }
+  }
+
   function formatTime(secs) {
     if (!secs || isNaN(secs) || secs < 0) return "0:00";
     var m = Math.floor(secs / 60);
@@ -49,6 +94,15 @@
     volRange.value = val;
     volFill.style.width = val + "%";
     volThumb.style.left = val + "%";
+  }
+
+  function setSeekUI(current, duration) {
+    currEl.textContent = formatTime(current);
+    durEl.textContent = formatTime(duration);
+    var pct = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
+    seekRange.value = pct;
+    seekFill.style.width = pct + "%";
+    seekThumb.style.left = pct + "%";
   }
 
   function updateTrackInfo() {
@@ -67,6 +121,8 @@
         label += " - " + data.author;
       }
       titleEl.textContent = label;
+    } else if (!hasInteracted && savedState && savedState.title) {
+      titleEl.textContent = savedState.title;
     } else if (total) {
       titleEl.textContent = trackNum + " of " + total + ": Click Play to start";
     }
@@ -74,19 +130,25 @@
 
   function updateProgress() {
     if (!player || !isReady || isSeeking) return;
+
+    // Keep showing the saved timestamp until playback actually starts
+    if (!hasInteracted && pendingSeekTime !== null && savedState) {
+      setSeekUI(pendingSeekTime, savedState.duration || 0);
+      return;
+    }
+
     var duration = player.getDuration ? player.getDuration() : 0;
     var current = player.getCurrentTime ? player.getCurrentTime() : 0;
 
-    currEl.textContent = formatTime(current);
-    durEl.textContent = formatTime(duration);
-
-    var pct = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
-    seekRange.value = pct;
-    seekFill.style.width = pct + "%";
-    seekThumb.style.left = pct + "%";
+    setSeekUI(current, duration);
+    saveState(false);
   }
 
   function initYouTubePlayer() {
+    var startVol = (savedState && typeof savedState.volume === "number")
+      ? savedState.volume
+      : DEFAULT_VOLUME;
+
     player = new YT.Player("ytp-youtube-player", {
       height: "200",
       width: "200",
@@ -103,31 +165,56 @@
       events: {
         onReady: function (e) {
           isReady = true;
-          e.target.setVolume(DEFAULT_VOLUME);
-          setVolumeUI(DEFAULT_VOLUME);
+          e.target.setVolume(startVol);
+          setVolumeUI(startVol);
           e.target.setLoop(true);
           if (SHUFFLE_PLAYLIST) {
             e.target.setShuffle(true);
           }
+
+          // Cue the exact track & timestamp where the user left off
+          if (savedState && typeof savedState.index === "number") {
+            e.target.cuePlaylist({
+              listType: "playlist",
+              list: playlistId,
+              index: savedState.index,
+              startSeconds: Math.floor(savedState.time || 0)
+            });
+          }
+
           updateTrackInfo();
           updateProgress();
         },
         onStateChange: function (e) {
-          updateTrackInfo();
           if (e.data === YT.PlayerState.PLAYING) {
+            hasInteracted = true;
+
+            // Safeguard: if YouTube started at 0:00 despite cuePlaylist, jump to saved time
+            if (pendingSeekTime !== null) {
+              var target = pendingSeekTime;
+              pendingSeekTime = null;
+              var curr = player.getCurrentTime ? player.getCurrentTime() : 0;
+              if (Math.abs(curr - target) > 1.5) {
+                player.seekTo(target, true);
+              }
+            }
+
             playBtn.style.backgroundImage = PAUSE_ICON;
             if (!timer) {
               timer = setInterval(updateProgress, 500);
             }
+            updateTrackInfo();
           } else {
             playBtn.style.backgroundImage = PLAY_ICON;
+            updateTrackInfo();
             if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
               updateProgress();
+              saveState(false);
             }
           }
         },
         onError: function () {
-          // Skip unavailable/non-embeddable videos automatically
+          pendingSeekTime = null;
           if (player && player.nextVideo) {
             player.nextVideo();
           }
@@ -149,11 +236,15 @@
 
   prevBtn.addEventListener("click", function () {
     if (!player || !isReady) return;
+    hasInteracted = true;
+    pendingSeekTime = null;
     player.previousVideo();
   });
 
   nextBtn.addEventListener("click", function () {
     if (!player || !isReady) return;
+    hasInteracted = true;
+    pendingSeekTime = null;
     player.nextVideo();
   });
 
@@ -164,16 +255,21 @@
     seekFill.style.width = pct + "%";
     seekThumb.style.left = pct + "%";
     if (player && isReady) {
-      var dur = player.getDuration();
+      var dur = player.getDuration() || (savedState ? savedState.duration : 0);
       currEl.textContent = formatTime((pct / 100) * dur);
     }
   });
 
   seekRange.addEventListener("change", function () {
     if (player && isReady) {
-      var dur = player.getDuration();
+      var dur = player.getDuration() || (savedState ? savedState.duration : 0);
       var targetSec = (parseFloat(seekRange.value) / 100) * dur;
+      if (!hasInteracted) {
+        pendingSeekTime = targetSec;
+        if (savedState) savedState.time = targetSec;
+      }
       player.seekTo(targetSec, true);
+      saveState(false);
     }
     isSeeking = false;
   });
@@ -185,11 +281,25 @@
     if (player && isReady) {
       player.setVolume(vol);
     }
+    saveState(true);
   });
 
-  // Load YouTube IFrame API safely
-  setVolumeUI(DEFAULT_VOLUME);
+  // Save exact position right before user navigates to the next page
+  window.addEventListener("pagehide", function () { saveState(false); });
+  window.addEventListener("beforeunload", function () { saveState(false); });
 
+  // Pre-fill UI immediately on page load from saved state
+  if (savedState) {
+    setVolumeUI(typeof savedState.volume === "number" ? savedState.volume : DEFAULT_VOLUME);
+    if (savedState.title) {
+      titleEl.textContent = savedState.title;
+    }
+    setSeekUI(savedState.time || 0, savedState.duration || 0);
+  } else {
+    setVolumeUI(DEFAULT_VOLUME);
+  }
+
+  // Load YouTube IFrame API safely
   if (window.YT && window.YT.Player) {
     initYouTubePlayer();
   } else {
