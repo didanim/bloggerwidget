@@ -1,16 +1,16 @@
 (function () {
   // ===== SETTINGS =====
   var YOUTUBE_PLAYLIST = "https://youtube.com/playlist?list=PLD7_uuICzIuc&si=toMEeIK-MEH16tA-";
-  var DEFAULT_VOLUME = 80;     // 0 to 100
+  var DEFAULT_VOLUME = 75;     // 0 to 100
   var PUSH_PAGE_DOWN = true;   // Adds 28px top padding to body so bar doesn't cover header
   var SHUFFLE_PLAYLIST = false; // Set to true to shuffle tracks
   // ====================
 
-  var PLAY_ICON = "url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%2016%22%3E%3Cpath%20fill=%22%23ffffff%22%20stroke=%22%23000000%22%20stroke-width=%221.5%22%20stroke-linejoin=%22round%22%20d=%22M4,2%20L13,8%20L4,14%20Z%22/%3E%3C/svg%3E')";
-  var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%2016%22%3E%3Crect%20x=%223%22%20y=%222%22%20width=%224%22%20height=%2212%22%20fill=%22%23ffffff%22%20stroke=%22%23000000%22%20stroke-width=%221.5%22/%3E%3Crect%20x=%229%22%20y=%222%22%20width=%224%22%20height=%2212%22%20fill=%22%23ffffff%22%20stroke=%22%23000000%22%20stroke-width=%221.5%22/%3E%3C/svg%3E')";
+  var PLAY_ICON = "url('data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M19.266 13.516a1.917 1.917 0 0 0 0-3.032A35.8 35.8 0 0 0 9.35 5.068l-.653-.232c-1.248-.443-2.567.401-2.736 1.69a42.5 42.5 0 0 0 0 10.948c.17 1.289 1.488 2.133 2.736 1.69l.653-.232a35.8 35.8 0 0 0 9.916-5.416'/%3E%3C/svg%3E')";
+  var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M17.276 5.47c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 14 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0m-8 0c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 6 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0'/%3E%3C/svg%3E')";
 
   if (PUSH_PAGE_DOWN) {
-    document.body.style.paddingTop = "28px";
+    document.body.style.paddingTop = "30px";
   }
 
   function extractPlaylistId(input) {
@@ -124,7 +124,7 @@
     } else if (!hasInteracted && savedState && savedState.title) {
       titleEl.textContent = savedState.title;
     } else if (total) {
-      titleEl.textContent = trackNum + " of " + total + ": Click Play to start";
+      titleEl.textContent = trackNum + " of " + total + ": Please wait...";
     }
   }
 
