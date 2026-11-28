@@ -10,7 +10,7 @@ var PLAY_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/
 var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M17.276 5.47c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 14 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0m-8 0c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 6 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0%27/%3E%3C/svg%3E')";
 
   if (PUSH_PAGE_DOWN) {
-    document.body.style.paddingTop = "30px";
+    document.body.style.paddingTop = "60px";
   }
 
   function extractPlaylistId(input) {
