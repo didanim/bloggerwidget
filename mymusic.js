@@ -39,7 +39,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
   var isSeeking = false;
   var timer = null;
 
-  // State persistence variables
   var savedState = loadState();
   var pendingSeekTime = (savedState && savedState.time > 0) ? savedState.time : null;
   var hasInteracted = false;
@@ -113,16 +112,12 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     var trackNum = idx >= 0 ? idx + 1 : 1;
 
     if (data && data.title) {
-      var prefix = total ? (trackNum + " of " + total + ": ") : "";
-      var label = prefix + data.title;
-      if (data.author && data.title.toLowerCase().indexOf(data.author.toLowerCase()) === -1) {
-        label += " - " + data.author;
-      }
-      titleEl.textContent = label;
+      var prefix = total ? ("Playing " + trackNum + " of " + total + ": ") : "Playing: ";
+      titleEl.textContent = prefix + data.title;
     } else if (!hasInteracted && savedState && savedState.title) {
       titleEl.textContent = savedState.title;
     } else if (total) {
-      titleEl.textContent = trackNum + " of " + total + ": Please wait...";
+      titleEl.textContent = "Playing " + trackNum + " of " + total + ": Dida";
     }
   }
 
@@ -181,6 +176,7 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
           updateTrackInfo();
           updateProgress();
         },
+        
         onStateChange: function (e) {
           if (e.data === YT.PlayerState.PLAYING) {
             hasInteracted = true;
@@ -228,18 +224,34 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     }
   });
 
-  prevBtn.addEventListener("click", function () {
+ prevBtn.addEventListener("click", function () {
     if (!player || !isReady) return;
     hasInteracted = true;
     pendingSeekTime = null;
-    player.previousVideo();
+
+    var playlist = player.getPlaylist ? player.getPlaylist() : null;
+    var idx = player.getPlaylistIndex ? player.getPlaylistIndex() : 0;
+
+    if (playlist && playlist.length > 0 && idx <= 0) {
+      player.playVideoAt(playlist.length - 1);
+    } else {
+      player.previousVideo();
+    }
   });
 
   nextBtn.addEventListener("click", function () {
     if (!player || !isReady) return;
     hasInteracted = true;
     pendingSeekTime = null;
-    player.nextVideo();
+
+    var playlist = player.getPlaylist ? player.getPlaylist() : null;
+    var idx = player.getPlaylistIndex ? player.getPlaylistIndex() : 0;
+
+    if (playlist && playlist.length > 0 && idx >= playlist.length - 1) {
+      player.playVideoAt(0); 
+    } else {
+      player.nextVideo();
+    }
   });
 
   seekRange.addEventListener("input", function () {
