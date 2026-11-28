@@ -1,13 +1,13 @@
 (function () {
   // ===== SETTINGS =====
   var YOUTUBE_PLAYLIST = "https://youtube.com/playlist?list=PLD7_uuICzIuc&si=toMEeIK-MEH16tA-";
-  var DEFAULT_VOLUME = 75;     // 0 to 100
-  var PUSH_PAGE_DOWN = true;   // Adds 28px top padding to body so bar doesn't cover header
+  var DEFAULT_VOLUME = 75;      // 0 to 100
+  var PUSH_PAGE_DOWN = true;    // Adds top padding so bar doesn't cover header
   var SHUFFLE_PLAYLIST = false; // Set to true to shuffle tracks
   // ====================
 
-var PLAY_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M19.266 13.516a1.917 1.917 0 0 0 0-3.032A35.8 35.8 0 0 0 9.35 5.068l-.653-.232c-1.248-.443-2.567.401-2.736 1.69a42.5 42.5 0 0 0 0 10.948c.17 1.289 1.488 2.133 2.736 1.69l.653-.232a35.8 35.8 0 0 0 9.916-5.416%27/%3E%3C/svg%3E')";
-var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M17.276 5.47c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 14 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0m-8 0c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 6 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0%27/%3E%3C/svg%3E')";
+  var PLAY_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M19.266 13.516a1.917 1.917 0 0 0 0-3.032A35.8 35.8 0 0 0 9.35 5.068l-.653-.232c-1.248-.443-2.567.401-2.736 1.69a42.5 42.5 0 0 0 0 10.948c.17 1.289 1.488 2.133 2.736 1.69l.653-.232a35.8 35.8 0 0 0 9.916-5.416%27/%3E%3C/svg%3E')";
+  var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M17.276 5.47c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 14 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0m-8 0c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 6 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0%27/%3E%3C/svg%3E')";
 
   if (PUSH_PAGE_DOWN) {
     document.body.style.paddingTop = "60px";
@@ -36,6 +36,8 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
 
   var player = null;
   var isReady = false;
+  var isLoadingApi = false;
+  var pendingAutoPlay = false;
   var isSeeking = false;
   var timer = null;
 
@@ -137,6 +139,7 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
   }
 
   function initYouTubePlayer() {
+    if (player) return;
     var startVol = (savedState && typeof savedState.volume === "number")
       ? savedState.volume
       : DEFAULT_VOLUME;
@@ -147,7 +150,7 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
       playerVars: {
         listType: "playlist",
         list: playlistId,
-        autoplay: 0,
+        autoplay: pendingAutoPlay ? 1 : 0,
         controls: 0,
         disablekb: 1,
         fs: 0,
@@ -173,10 +176,16 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
             });
           }
 
+          if (pendingAutoPlay) {
+            pendingAutoPlay = false;
+            hasInteracted = true;
+            e.target.playVideo();
+          }
+
           updateTrackInfo();
           updateProgress();
         },
-        
+
         onStateChange: function (e) {
           if (e.data === YT.PlayerState.PLAYING) {
             hasInteracted = true;
@@ -214,8 +223,38 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     });
   }
 
+  function ensurePlayerLoaded(shouldPlay) {
+    if (shouldPlay) {
+      pendingAutoPlay = true;
+    }
+    if (player && isReady) {
+      if (shouldPlay && player.playVideo) {
+        player.playVideo();
+      }
+      return;
+    }
+    if (window.YT && window.YT.Player) {
+      initYouTubePlayer();
+      return;
+    }
+    if (isLoadingApi) return;
+    isLoadingApi = true;
+
+    var prevCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof prevCallback === "function") prevCallback();
+      initYouTubePlayer();
+    };
+    var tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+  }
+
   playBtn.addEventListener("click", function () {
-    if (!player || !isReady) return;
+    if (!player || !isReady) {
+      ensurePlayerLoaded(true);
+      return;
+    }
     var state = player.getPlayerState();
     if (state === YT.PlayerState.PLAYING) {
       player.pauseVideo();
@@ -224,10 +263,13 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     }
   });
 
- prevBtn.addEventListener("click", function () {
-    if (!player || !isReady) return;
+  prevBtn.addEventListener("click", function () {
     hasInteracted = true;
     pendingSeekTime = null;
+    if (!player || !isReady) {
+      ensurePlayerLoaded(false);
+      return;
+    }
 
     var playlist = player.getPlaylist ? player.getPlaylist() : null;
     var idx = player.getPlaylistIndex ? player.getPlaylistIndex() : 0;
@@ -240,15 +282,18 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
   });
 
   nextBtn.addEventListener("click", function () {
-    if (!player || !isReady) return;
     hasInteracted = true;
     pendingSeekTime = null;
+    if (!player || !isReady) {
+      ensurePlayerLoaded(false);
+      return;
+    }
 
     var playlist = player.getPlaylist ? player.getPlaylist() : null;
     var idx = player.getPlaylistIndex ? player.getPlaylistIndex() : 0;
 
     if (playlist && playlist.length > 0 && idx >= playlist.length - 1) {
-      player.playVideoAt(0); 
+      player.playVideoAt(0);
     } else {
       player.nextVideo();
     }
@@ -299,18 +344,5 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     setSeekUI(savedState.time || 0, savedState.duration || 0);
   } else {
     setVolumeUI(DEFAULT_VOLUME);
-  }
-
-  if (window.YT && window.YT.Player) {
-    initYouTubePlayer();
-  } else {
-    var prevCallback = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = function () {
-      if (typeof prevCallback === "function") prevCallback();
-      initYouTubePlayer();
-    };
-    var tag = document.createElement("script");
-    tag.src = "https://www.youtube.com/iframe_api";
-    document.head.appendChild(tag);
   }
 })();
