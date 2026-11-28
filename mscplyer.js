@@ -6,7 +6,7 @@
   var SHUFFLE_PLAYLIST = false; // Set to true to shuffle tracks
   // ====================
 
-  var PLAY_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M19.266 13.516a1.917 1.917 0 0 0 0-3.032A35.8 35.8 0 0 0 9.35 5.068l-.653-.232c-1.248-.443-2.567.401-2.736 1.69a42.5 42.5 0 0 0 0 10.948c.17 1.289 1.488 2.133 2.736 1.69l.653-.232a35.8 35.8 0 0 0 9.916-5.416%27/%3E%3C/svg%3E')";
+var PLAY_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M19.266 13.516a1.917 1.917 0 0 0 0-3.032A35.8 35.8 0 0 0 9.35 5.068l-.653-.232c-1.248-.443-2.567.401-2.736 1.69a42.5 42.5 0 0 0 0 10.948c.17 1.289 1.488 2.133 2.736 1.69l.653-.232a35.8 35.8 0 0 0 9.916-5.416%27/%3E%3C/svg%3E')";
 var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27white%27 d=%27M17.276 5.47c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 14 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0m-8 0c.435.16.724.575.724 1.039V17.49c0 .464-.29.879-.724 1.039a3.7 3.7 0 0 1-2.552 0A1.11 1.11 0 0 1 6 17.491V6.51c0-.464.29-.879.724-1.04a3.7 3.7 0 0 1 2.552 0%27/%3E%3C/svg%3E')";
 
   if (PUSH_PAGE_DOWN) {
@@ -59,7 +59,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
       var existing = loadState() || {};
       var vol = parseInt(volRange.value, 10);
 
-      // Avoid overwriting saved track/time with 0:00 before user plays on the new page
       if (forceVolumeOnly || (!hasInteracted && pendingSeekTime !== null)) {
         existing.volume = isNaN(vol) ? DEFAULT_VOLUME : vol;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
@@ -79,7 +78,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (err) {
-      // Ignore storage errors (e.g., strict private mode)
     }
   }
 
@@ -131,7 +129,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
   function updateProgress() {
     if (!player || !isReady || isSeeking) return;
 
-    // Keep showing the saved timestamp until playback actually starts
     if (!hasInteracted && pendingSeekTime !== null && savedState) {
       setSeekUI(pendingSeekTime, savedState.duration || 0);
       return;
@@ -172,7 +169,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
             e.target.setShuffle(true);
           }
 
-          // Cue the exact track & timestamp where the user left off
           if (savedState && typeof savedState.index === "number") {
             e.target.cuePlaylist({
               listType: "playlist",
@@ -189,7 +185,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
           if (e.data === YT.PlayerState.PLAYING) {
             hasInteracted = true;
 
-            // Safeguard: if YouTube started at 0:00 despite cuePlaylist, jump to saved time
             if (pendingSeekTime !== null) {
               var target = pendingSeekTime;
               pendingSeekTime = null;
@@ -223,7 +218,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     });
   }
 
-  // Button click handlers
   playBtn.addEventListener("click", function () {
     if (!player || !isReady) return;
     var state = player.getPlayerState();
@@ -248,7 +242,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     player.nextVideo();
   });
 
-  // Seek bar handlers
   seekRange.addEventListener("input", function () {
     isSeeking = true;
     var pct = parseFloat(seekRange.value);
@@ -274,7 +267,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     isSeeking = false;
   });
 
-  // Volume bar handlers
   volRange.addEventListener("input", function () {
     var vol = parseInt(volRange.value, 10);
     setVolumeUI(vol);
@@ -284,11 +276,9 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     saveState(true);
   });
 
-  // Save exact position right before user navigates to the next page
   window.addEventListener("pagehide", function () { saveState(false); });
   window.addEventListener("beforeunload", function () { saveState(false); });
 
-  // Pre-fill UI immediately on page load from saved state
   if (savedState) {
     setVolumeUI(typeof savedState.volume === "number" ? savedState.volume : DEFAULT_VOLUME);
     if (savedState.title) {
@@ -299,7 +289,6 @@ var PAUSE_ICON = "url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000
     setVolumeUI(DEFAULT_VOLUME);
   }
 
-  // Load YouTube IFrame API safely
   if (window.YT && window.YT.Player) {
     initYouTubePlayer();
   } else {
